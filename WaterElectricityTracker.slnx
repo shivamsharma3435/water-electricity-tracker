@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/WaterElectricityTracker/WaterElectricityTracker.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WaterElectricityTracker.Tests/WaterElectricityTracker.Tests.csproj" />
+  </Folder>
 </Solution>
