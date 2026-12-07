@@ -1,0 +1,16 @@
+@model PropertyFormViewModel
+@{
+    ViewData["Title"] = "Add property";
+}
+
+<h1 class="h3">Add property</h1>
+
+<form asp-action="Create" method="post" class="col-md-6">
+    <partial name="_Form" model="Model" />
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

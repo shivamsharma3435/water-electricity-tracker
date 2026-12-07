@@ -1,0 +1,79 @@
+@model List<Tariff>
+@{
+    ViewData["Title"] = "Tariffs";
+    var today = DateTime.Today;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Tariffs</h1>
+    <a asp-action="Create" class="btn btn-primary">Add tariff</a>
+</div>
+
+@if (TempData["Success"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<p class="text-muted">
+    Tariffs apply to all your properties. A month is priced with the tariff that has the latest
+    start date on or before the end of that month.
+</p>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">No tariffs yet. Add one for water and one for electricity to see costs.</p>
+}
+else
+{
+    @foreach (var group in Model.GroupBy(t => t.Resource))
+    {
+        var current = group.Where(t => t.EffectiveFrom <= today).OrderByDescending(t => t.EffectiveFrom).FirstOrDefault();
+        var unit = UnitConverter.StandardUnitLabel(group.Key);
+
+        <h2 class="h5 mt-4">@group.Key</h2>
+
+        @foreach (var t in group.OrderByDescending(t => t.EffectiveFrom))
+        {
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>
+                        From <strong>@t.EffectiveFrom.ToString("dd MMM yyyy")</strong>
+                        @if (current is not null && t.Id == current.Id)
+                        {
+                            <span class="badge bg-success ms-2">Current</span>
+                        }
+                        else if (t.EffectiveFrom > today)
+                        {
+                            <span class="badge bg-info text-dark ms-2">Upcoming</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary ms-2">Past</span>
+                        }
+                    </span>
+                    <span>
+                        <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Delete this tariff?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </span>
+                </div>
+                <table class="table mb-0">
+                    <thead>
+                        <tr><th>Range (@unit)</th><th>Price @Pricing.BasisLabel(t.Resource)</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var s in t.Slabs.OrderBy(s => s.FromUnit))
+                    {
+                        <tr>
+                            <td>@s.FromUnit.ToString("#,##0.####") - @(s.ToUnit?.ToString("#,##0.####") ?? "and above")</td>
+                            <td>@Pricing.Price(s.PricePerUnit)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+}

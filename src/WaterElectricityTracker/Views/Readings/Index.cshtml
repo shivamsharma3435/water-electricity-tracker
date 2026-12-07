@@ -1,0 +1,127 @@
+@model ReadingListViewModel
+@{
+    ViewData["Title"] = "Readings - " + Model.PropertyName;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">@Model.PropertyName</h1>
+        <a asp-controller="Properties" asp-action="Index" class="small">&larr; All properties</a>
+    </div>
+    <div>
+        <a asp-action="Create" asp-route-propertyId="@Model.PropertyId" class="btn btn-primary">Add reading</a>
+        <a asp-action="Import" asp-route-propertyId="@Model.PropertyId" class="btn btn-outline-primary">Import CSV</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" asp-action="Index" class="d-flex align-items-center gap-2 mb-3">
+            <input type="hidden" name="propertyId" value="@Model.PropertyId" />
+            @if (Model.Filter.HasValue)
+            {
+                <input type="hidden" name="resource" value="@Model.Filter" />
+            }
+            <h2 class="h6 mb-0 me-2">Monthly summary</h2>
+            <input type="month" name="month" value="@Model.MonthText"
+                   class="form-control form-control-sm w-auto" onchange="this.form.submit()" />
+        </form>
+        <div class="row">
+            @foreach (var s in Model.CostSummary)
+            {
+                <div class="col-md-6 mb-2">
+                    <div class="text-muted small">@s.Resource</div>
+                    <div class="fs-5">@s.Units.ToString("#,##0.##") @UnitConverter.StandardUnitLabel(s.Resource)</div>
+                    @if (s.Cost is decimal cost)
+                    {
+                        <div>@Pricing.Money(cost)
+                            <span class="text-muted small">(tariff from @s.TariffEffectiveFrom?.ToString("dd MMM yyyy"))</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-muted small">
+                            No tariff set. <a asp-controller="Tariffs" asp-action="Create">Add one</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-pills mb-3">
+    <li class="nav-item">
+        <a class="nav-link @(Model.Filter is null ? "active" : "")"
+           asp-action="Index" asp-route-propertyId="@Model.PropertyId" asp-route-month="@Model.MonthText">All</a>
+    </li>
+    @foreach (var r in Enum.GetValues<ResourceType>())
+    {
+        <li class="nav-item">
+            <a class="nav-link @(Model.Filter == r ? "active" : "")"
+               asp-action="Index" asp-route-propertyId="@Model.PropertyId" asp-route-resource="@r"
+               asp-route-month="@Model.MonthText">@r</a>
+        </li>
+    }
+</ul>
+
+@if (Model.TotalCount == 0)
+{
+    <p class="text-muted">No readings yet. Add one manually or import a CSV file.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Date and time</th>
+                    <th>Resource</th>
+                    <th>Consumption</th>
+                    <th>Notes</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in Model.Items)
+            {
+                <tr>
+                    <td>@r.RecordedAt.ToString("dd MMM yyyy HH:mm")</td>
+                    <td>@r.Resource</td>
+                    <td>@r.Consumption.ToString("#,##0.####") @UnitConverter.StandardUnitLabel(r.Resource)</td>
+                    <td>@r.Notes</td>
+                    <td class="text-end">
+                        <form asp-action="Delete" asp-route-id="@r.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Delete this reading?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted small">@Model.TotalCount reading(s), page @Model.Page of @Model.TotalPages</span>
+        <div>
+            @if (Model.Page > 1)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index"
+                   asp-route-propertyId="@Model.PropertyId" asp-route-resource="@Model.Filter"
+                   asp-route-month="@Model.MonthText" asp-route-page="@(Model.Page - 1)">Previous</a>
+            }
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index"
+                   asp-route-propertyId="@Model.PropertyId" asp-route-resource="@Model.Filter"
+                   asp-route-month="@Model.MonthText" asp-route-page="@(Model.Page + 1)">Next</a>
+            }
+        </div>
+    </div>
+}

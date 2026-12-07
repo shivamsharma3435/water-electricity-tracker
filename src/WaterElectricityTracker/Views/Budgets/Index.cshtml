@@ -1,0 +1,103 @@
+@model BudgetsViewModel
+@{
+    ViewData["Title"] = "Budgets";
+}
+
+@functions {
+    static string BarClass(decimal pct) => pct >= 100 ? "bg-danger" : pct >= 80 ? "bg-warning" : "bg-success";
+    static string Percent(decimal pct) => Math.Floor(pct).ToString();
+}
+
+<h1 class="h3">Monthly budgets</h1>
+<p class="text-muted mb-1">
+    @Model.PropertyName &middot; <a asp-controller="Properties" asp-action="Index">All properties</a>
+</p>
+<p class="text-muted small">
+    Set a monthly limit on usage, cost, or both. Leave a box empty for no limit. You get an alert at 80% and
+    again at 100% of a limit, once per month. Only the current month is monitored, and cost is this month's
+    bill so far under your tariff.
+</p>
+
+@if (TempData["Success"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<form asp-action="Save" method="post" class="col-lg-8">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="PropertyId" />
+
+    @for (var i = 0; i < Model.Rows.Count; i++)
+    {
+        var row = Model.Rows[i];
+        var unit = UnitConverter.StandardUnitLabel(row.Resource);
+
+        <div class="card mb-3">
+            <div class="card-body">
+                <h2 class="h5">@row.Resource</h2>
+                <input type="hidden" asp-for="Rows[i].Resource" />
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Rows[i].LimitUnits" class="form-label">Usage limit per month</label>
+                        <div class="input-group">
+                            <input asp-for="Rows[i].LimitUnits" class="form-control" type="number" step="any"
+                                   asp-format="{0:0.####}" />
+                            <span class="input-group-text">@unit</span>
+                        </div>
+                        <span asp-validation-for="Rows[i].LimitUnits" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label asp-for="Rows[i].LimitCost" class="form-label">Cost limit per month</label>
+                        <div class="input-group">
+                            <span class="input-group-text">@Pricing.CurrencySymbol</span>
+                            <input asp-for="Rows[i].LimitCost" class="form-control" type="number" step="any"
+                                   asp-format="{0:0.##}" />
+                        </div>
+                        <span asp-validation-for="Rows[i].LimitCost" class="text-danger"></span>
+                    </div>
+                </div>
+
+                @if (row.LimitUnits.HasValue && row.LimitUnits > 0)
+                {
+                    var pct = row.UsedUnits / row.LimitUnits.Value * 100m;
+                    <div class="small mb-1">
+                        This month: @row.UsedUnits.ToString("#,##0.##") of @row.LimitUnits.Value.ToString("#,##0.##") @unit
+                        (@Percent(pct)%)
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar @BarClass(pct)" role="progressbar" style="width: @(Math.Min(pct, 100m).ToString("0"))%"></div>
+                    </div>
+                }
+
+                @if (row.LimitCost.HasValue && row.LimitCost > 0)
+                {
+                    if (row.UsedCost is decimal usedCost)
+                    {
+                        var pct = usedCost / row.LimitCost.Value * 100m;
+                        <div class="small mb-1">
+                            Cost so far: @Pricing.Money(usedCost) of @Pricing.Money(row.LimitCost.Value) (@Percent(pct)%)
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar @BarClass(pct)" role="progressbar" style="width: @(Math.Min(pct, 100m).ToString("0"))%"></div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="small text-muted">
+                            No @row.Resource.ToString().ToLower() tariff yet, so cost can't be tracked.
+                            <a asp-controller="Tariffs" asp-action="Create">Add a tariff</a>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    <button type="submit" class="btn btn-primary">Save budgets</button>
+    <a asp-controller="Properties" asp-action="Index" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

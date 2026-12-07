@@ -1,0 +1,16 @@
+@model TariffFormViewModel
+@{
+    ViewData["Title"] = "Add tariff";
+}
+
+<h1 class="h3">Add tariff</h1>
+
+<form asp-action="Create" method="post" class="col-lg-8">
+    <partial name="_Form" model="Model" />
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

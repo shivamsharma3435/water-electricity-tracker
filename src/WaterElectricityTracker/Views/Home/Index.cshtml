@@ -1,0 +1,108 @@
+﻿@{
+    ViewData["Title"] = "Water & Electricity Tracker";
+}
+
+<section class="home-hero">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="home-eyebrow">HOUSEHOLD RESOURCE TRACKING</span>
+            <h1 class="display-5 fw-semibold mt-3">
+                Understand your water and electricity usage.
+            </h1>
+            <p class="lead text-secondary mt-3">
+                Track readings, compare usage over time, and estimate monthly costs
+                with simple tariff-based calculations.
+            </p>
+
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">
+                        Open dashboard
+                    </a>
+                    <a asp-controller="Properties" asp-action="Create" class="btn btn-outline-secondary">
+                        Add a property
+                    </a>
+                }
+                else
+                {
+                    <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-primary">
+                        Get started
+                    </a>
+                    <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-secondary">
+                        Sign in
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="home-summary-card">
+                <div class="summary-icon">↗</div>
+                <div>
+                    <div class="small text-secondary">Your usage, at a glance</div>
+                    <h2 class="h4 mb-2">Track. Compare. Save.</h2>
+                    <p class="small text-secondary mb-0">
+                        Keep readings and costs organized for every property.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="mt-5">
+    <div class="text-center mb-4">
+        <h2 class="h4">Everything you need to stay informed</h2>
+        <p class="text-secondary mb-0">
+            Simple tools for everyday resource management.
+        </p>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="home-feature-card h-100">
+                <div class="feature-number">01</div>
+                <h3 class="h5">Track readings</h3>
+                <p class="text-secondary mb-0">
+                    Record water and electricity readings for each property in one place.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="home-feature-card h-100">
+                <div class="feature-number">02</div>
+                <h3 class="h5">Understand usage</h3>
+                <p class="text-secondary mb-0">
+                    View daily, weekly, and monthly usage trends through clear charts.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="home-feature-card h-100">
+                <div class="feature-number">03</div>
+                <h3 class="h5">Estimate costs</h3>
+                <p class="text-secondary mb-0">
+                    Add tariff slabs and see estimated costs based on actual usage.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (User.Identity?.IsAuthenticated != true)
+{
+    <section class="home-callout mt-5">
+        <div>
+            <h2 class="h5 mb-1">Ready to start tracking?</h2>
+            <p class="text-secondary mb-0">
+                Create an account and add your first property in under a minute.
+            </p>
+        </div>
+        <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-dark">
+            Create account
+        </a>
+    </section>
+}

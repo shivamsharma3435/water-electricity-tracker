@@ -1,0 +1,51 @@
+@model ReadingImportViewModel
+@{
+    ViewData["Title"] = "Import readings";
+}
+
+<h1 class="h3">Import readings</h1>
+<p class="text-muted">@Model.PropertyName</p>
+
+@if (Model.Result is { Success: false } result)
+{
+    <div class="alert alert-danger">
+        <strong>Nothing was imported.</strong>
+        Fix the @result.Errors.Count problem(s) below and upload the file again.
+        <ul class="mb-0 mt-2">
+            @foreach (var e in result.Errors.Take(50))
+            {
+                <li>Line @e.Line: @e.Message</li>
+            }
+        </ul>
+        @if (result.Errors.Count > 50)
+        {
+            <div class="mt-2">...and @(result.Errors.Count - 50) more.</div>
+        }
+    </div>
+}
+
+<div asp-validation-summary="All" class="text-danger"></div>
+
+<form asp-action="Import" asp-route-propertyId="@Model.PropertyId" method="post"
+      enctype="multipart/form-data" class="col-md-6 mb-4">
+    <div class="mb-3">
+        <label for="file" class="form-label">CSV file (max 2 MB)</label>
+        <input type="file" name="file" id="file" accept=".csv" class="form-control" />
+    </div>
+    <button type="submit" class="btn btn-primary">Import</button>
+    <a asp-action="Index" asp-route-propertyId="@Model.PropertyId" class="btn btn-link">Cancel</a>
+</form>
+
+<h2 class="h5">File format</h2>
+<pre class="border rounded p-3 bg-light">date,resource,value,unit,notes
+2026-11-01 08:00,Electricity,3.2,kWh,Morning
+2026-11-01,Water,450,L,Daily total
+01/11/2026 20:00,Electricity,5.1,,</pre>
+<ul>
+    <li>The first row must be a header. <code>date</code>, <code>resource</code> and <code>value</code> are required; <code>unit</code> and <code>notes</code> are optional.</li>
+    <li><strong>date:</strong> <code>yyyy-MM-dd</code>, <code>yyyy-MM-dd HH:mm</code> or <code>dd/MM/yyyy</code> (optionally with <code>HH:mm</code>). It can't be in the future.</li>
+    <li><strong>resource:</strong> Water or Electricity.</li>
+    <li><strong>unit:</strong> L for water, kWh for electricity. A blank unit means L / kWh.</li>
+    <li>If any row has a problem, nothing is imported. Rows that already exist (same resource and date/time) are skipped.</li>
+</ul>
+<a asp-action="Template" class="btn btn-sm btn-outline-secondary">Download template</a>

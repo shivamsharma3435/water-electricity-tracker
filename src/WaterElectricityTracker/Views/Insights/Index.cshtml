@@ -1,0 +1,252 @@
+@using System.Globalization
+@model InsightsViewModel
+@{
+    ViewData["Title"] = "Insights";
+}
+
+@functions {
+    static string Pct(decimal? p) =>
+        p is null ? "n/a" : (p > 0 ? "+" : "") + p.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+
+    // More usage or cost is red, less is green
+    static string PctClass(decimal? p) =>
+        p is null || p == 0 ? "text-muted" : p > 0 ? "text-danger" : "text-success";
+
+    static string HourLabel(int hour) => hour.ToString("00") + ":00";
+}
+
+<h1 class="h3 mb-3">Insights</h1>
+
+@if (Model.Properties.Count == 0)
+{
+    <p class="text-muted">Add a property and some readings to see insights.</p>
+    <a asp-controller="Properties" asp-action="Create" class="btn btn-primary">Add property</a>
+}
+else
+{
+    var unit = UnitConverter.StandardUnitLabel(Model.Resource);
+    var c = Model.Comparison!;
+    var peak = Model.PeakHours!;
+    var showCost = !c.IsPartialMonth;
+
+    <form method="get" asp-action="Index" class="row g-2 mb-4">
+        <div class="col-md-3">
+            <label class="form-label small" for="propertyId">Property</label>
+            <select id="propertyId" name="propertyId" class="form-select" onchange="this.form.submit()">
+                @foreach (var p in Model.Properties)
+                {
+                    <option value="@p.Id" selected="@(p.Id == Model.SelectedPropertyId)">@p.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="resource">Resource</label>
+            <select id="resource" name="resource" class="form-select" onchange="this.form.submit()">
+                <option value="Electricity" selected="@(Model.Resource == ResourceType.Electricity)">Electricity</option>
+                <option value="Water" selected="@(Model.Resource == ResourceType.Water)">Water</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="month">Month to compare</label>
+            <input id="month" type="month" name="month" value="@Model.MonthText" max="@Model.MaxMonthText"
+                   class="form-control" onchange="this.form.submit()" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="days">Peak-hour window</label>
+            <select id="days" name="days" class="form-select" onchange="this.form.submit()">
+                <option value="7" selected="@(Model.Days == 7)">Last 7 days</option>
+                <option value="30" selected="@(Model.Days == 30)">Last 30 days</option>
+                <option value="90" selected="@(Model.Days == 90)">Last 90 days</option>
+            </select>
+        </div>
+    </form>
+    @if (c.IsPartialMonth)
+    {
+        <partial name="_Recommendations" model="Model.Recommendations" />
+    }
+    <h2 class="h5">Compared with earlier periods</h2>
+    @if (c.IsPartialMonth)
+    {
+        <p class="text-muted small">
+            This month isn't over yet, so it's compared day-for-day with the same days of earlier periods.
+            Cost comparison is available for completed months.
+        </p>
+    }
+
+    <div class="table-responsive mb-4">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    <th>Usage</th>
+                    @if (showCost) { <th>Cost</th> }
+                    <th>Selected period vs this one</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="table-light">
+                    <td><strong>@c.Current.Label</strong> <span class="text-muted small">(selected)</span></td>
+                    <td>@c.Current.Units.ToString("#,##0.##") @unit</td>
+                    @if (showCost)
+                    {
+                        <td>@(c.Current.Cost is decimal cur ? Pricing.Money(cur) : "No tariff")</td>
+                    }
+                    <td></td>
+                </tr>
+                <tr>
+                    <td>@c.PreviousMonth.Label <div class="text-muted small">Previous month</div></td>
+                    <td>@c.PreviousMonth.Units.ToString("#,##0.##") @unit</td>
+                    @if (showCost)
+                    {
+                        <td>@(c.PreviousMonth.Cost is decimal pm ? Pricing.Money(pm) : "No tariff")</td>
+                    }
+                    <td>
+                        <span class="@PctClass(c.MonthChangePercent)">Usage @Pct(c.MonthChangePercent)</span>
+                        @if (showCost)
+                        {
+                            <span class="ms-3 @PctClass(c.MonthCostChangePercent)">Cost @Pct(c.MonthCostChangePercent)</span>
+                        }
+                    </td>
+                </tr>
+                <tr>
+                    <td>@c.PreviousYear.Label <div class="text-muted small">Same month last year</div></td>
+                    <td>@c.PreviousYear.Units.ToString("#,##0.##") @unit</td>
+                    @if (showCost)
+                    {
+                        <td>@(c.PreviousYear.Cost is decimal py ? Pricing.Money(py) : "No tariff")</td>
+                    }
+                    <td>
+                        <span class="@PctClass(c.YearChangePercent)">Usage @Pct(c.YearChangePercent)</span>
+                        @if (showCost)
+                        {
+                            <span class="ms-3 @PctClass(c.YearCostChangePercent)">Cost @Pct(c.YearCostChangePercent)</span>
+                        }
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="h5">Peak hours <span class="text-muted fs-6">(last @Model.Days days)</span></h2>
+
+    @if (peak.ReadingCount == 0)
+    {
+        <p class="text-muted">No @Model.Resource.ToString().ToLower() readings in the last @Model.Days days.</p>
+    }
+    else if (!peak.HasTimeOfDayData)
+    {
+        <div class="alert alert-info">
+            Your readings in this period are date-only (all or most are at 00:00), so there's no
+            time-of-day pattern to analyse. Add or import readings with times, ideally hourly
+            (for example <code>2026-11-10 19:00</code>).
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Peak hour</div>
+                    <div class="fs-5">@HourLabel(peak.PeakHour!.Value) - @HourLabel((peak.PeakHour.Value + 1) % 24)</div>
+                    <div class="text-muted small">
+                        about @peak.PeakShare.ToString("0.0", CultureInfo.InvariantCulture)% of daily usage
+                    </div>
+                </div></div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Quietest hour</div>
+                    <div class="fs-5">
+                        @if (peak.QuietestHour is int quiet)
+                        {
+                            @($"{HourLabel(quiet)} - {HourLabel((quiet + 1) % 24)}")
+                        }
+                        else
+                        {
+                            @("-")
+                        }
+                    </div>
+                </div></div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted small">Readings analysed</div>
+                    <div class="fs-5">@peak.ReadingCount.ToString("#,##0")</div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h3 class="h6">Average @Model.Resource.ToString().ToLower() use by hour of day (@unit)</h3>
+                <div style="position: relative; height: 300px;">
+                    <canvas id="hourly-chart" role="img" aria-label="Average consumption by hour of day"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h3 class="h6">Share of daily usage by time of day</h3>
+                @foreach (var part in peak.DayParts)
+                {
+                    var percentText = part.Percent.ToString("0.0", CultureInfo.InvariantCulture);
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between small">
+                            <span>@part.Name <span class="text-muted">(@part.Hours)</span></span>
+                            <span>@(percentText + "%")</span>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar" role="progressbar" style="width: @(percentText + "%")"
+                                 aria-label="@part.Name share"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    @if (Model.PeakHours is { HasTimeOfDayData: true } peakData)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const averages = @Json.Serialize(peakData.HourlyAverages);
+                const peakHour = @peakData.PeakHour;
+                const unit = "@UnitConverter.StandardUnitLabel(Model.Resource)";
+                const water = @(Model.Resource == ResourceType.Water ? "true" : "false");
+
+                const light = water ? "rgba(13, 110, 253, 0.45)" : "rgba(255, 159, 28, 0.5)";
+                const strong = water ? "rgba(13, 110, 253, 0.95)" : "rgba(230, 120, 0, 1)";
+
+                const labels = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0") + ":00");
+
+                new Chart(document.getElementById("hourly-chart"), {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: averages,
+                            backgroundColor: averages.map((_, h) => h === peakHour ? strong : light),
+                            borderRadius: 3
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => Number(ctx.parsed.y).toLocaleString(undefined, { maximumFractionDigits: 4 }) + " " + unit
+                                }
+                            }
+                        },
+                        scales: { y: { beginAtZero: true, title: { display: true, text: unit } } }
+                    }
+                });
+            })();
+        </script>
+    }
+}

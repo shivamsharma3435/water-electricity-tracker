@@ -1,0 +1,96 @@
+@model TariffFormViewModel
+
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <label asp-for="Resource" class="form-label"></label>
+        @if (Model.Id == 0)
+        {
+            <select asp-for="Resource" asp-items="@(new SelectList(Enum.GetNames<ResourceType>()))" class="form-select"></select>
+        }
+        else
+        {
+            <input type="hidden" asp-for="Resource" />
+            <input class="form-control" value="@Model.Resource" disabled />
+        }
+    </div>
+    <div class="col-md-6 mb-3">
+        <label asp-for="EffectiveFrom" class="form-label"></label>
+        <input asp-for="EffectiveFrom" class="form-control" type="date" asp-format="{0:yyyy-MM-dd}" />
+        <span asp-validation-for="EffectiveFrom" class="text-danger"></span>
+    </div>
+</div>
+
+<h2 class="h6">Price slabs</h2>
+<p class="text-muted small">
+    Each slab prices only the units inside its range, like tax bands. Leave "Up to" blank on the last slab
+    (it means "and above"). Example for electricity: up to 100 at 5, up to 300 at 7, blank at 9 &mdash;
+    350 kWh costs 100&times;5 + 200&times;7 + 50&times;9. A flat rate is a single slab with "Up to" blank.
+</p>
+
+<table class="table align-middle">
+    <thead>
+        <tr><th style="width:3rem">#</th><th>Up to</th><th>Price</th></tr>
+    </thead>
+    <tbody>
+    @for (var i = 0; i < TariffFormViewModel.MaxSlabs; i++)
+    {
+        var hidden = i >= 2 && Model.Slabs[i].UpTo is null && Model.Slabs[i].Price is null;
+        <tr class="slab-row @(hidden ? "d-none" : "")">
+            <td>@(i + 1)</td>
+            <td>
+                <div class="input-group">
+                    <input asp-for="Slabs[i].UpTo" class="form-control" type="number" step="any"
+                           placeholder="and above" asp-format="{0:0.####}" />
+                    <span class="input-group-text unit-label"></span>
+                </div>
+                <span asp-validation-for="Slabs[i].UpTo" class="text-danger"></span>
+            </td>
+            <td>
+                <div class="input-group">
+                    <input asp-for="Slabs[i].Price" class="form-control" type="number" step="any"
+                           asp-format="{0:0.####}" />
+                    <span class="input-group-text price-label"></span>
+                </div>
+                <span asp-validation-for="Slabs[i].Price" class="text-danger"></span>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<button type="button" id="add-slab" class="btn btn-sm btn-outline-secondary mb-3">Add slab</button>
+
+<script>
+    (function () {
+        const currency = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Pricing.CurrencySymbol));
+        const info = {
+            Water: { unit: "L", price: currency + " per 1,000 L" },
+            Electricity: { unit: "kWh", price: currency + " per kWh" }
+        };
+
+        const resource = document.getElementById("Resource");
+        const addButton = document.getElementById("add-slab");
+
+        function refreshLabels() {
+            const i = info[resource.value];
+            document.querySelectorAll(".unit-label").forEach(e => e.textContent = i.unit);
+            document.querySelectorAll(".price-label").forEach(e => e.textContent = i.price);
+        }
+
+        function refreshAddButton() {
+            addButton.style.display = document.querySelector(".slab-row.d-none") ? "" : "none";
+        }
+
+        resource.addEventListener("change", refreshLabels);
+        addButton.addEventListener("click", function () {
+            const next = document.querySelector(".slab-row.d-none");
+            if (next) next.classList.remove("d-none");
+            refreshAddButton();
+        });
+
+        refreshLabels();
+        refreshAddButton();
+    })();
+</script>

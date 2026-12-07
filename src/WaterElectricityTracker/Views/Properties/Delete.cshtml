@@ -1,0 +1,16 @@
+@model Property
+@{
+    ViewData["Title"] = "Delete property";
+}
+
+<h1 class="h3">Delete property</h1>
+
+<div class="alert alert-warning">
+    Delete <strong>@Model.Name</strong> (@Model.Type)? This also permanently deletes all of its
+    meter readings, budgets and alerts.
+</div>
+
+<form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>

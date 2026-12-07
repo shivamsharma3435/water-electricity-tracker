@@ -1,0 +1,58 @@
+@model ReadingFormViewModel
+@{
+    ViewData["Title"] = "Add reading";
+}
+
+<h1 class="h3">Add reading</h1>
+<p class="text-muted">@Model.PropertyName</p>
+
+<form asp-action="Create" method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="PropertyId" />
+
+    <div class="mb-3">
+        <label asp-for="Resource" class="form-label"></label>
+        <select asp-for="Resource" asp-items="@(new SelectList(Enum.GetNames<ResourceType>()))" class="form-select"></select>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Value" class="form-label"></label>
+        <div class="input-group">
+            <input asp-for="Value" class="form-control" type="number" step="any" />
+            <span class="input-group-text" id="unit-label">kWh</span>
+        </div>
+        <span asp-validation-for="Value" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="RecordedAt" class="form-label"></label>
+        <input asp-for="RecordedAt" class="form-control" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+        <span asp-validation-for="RecordedAt" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Notes" class="form-label"></label>
+        <input asp-for="Notes" class="form-control" />
+        <span asp-validation-for="Notes" class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save</button>
+    <a asp-action="Index" asp-route-propertyId="@Model.PropertyId" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Show the right unit next to the value box
+        const unitLabels = { Water: "L", Electricity: "kWh" };
+        const resourceSelect = document.getElementById("Resource");
+        const unitLabel = document.getElementById("unit-label");
+
+        function refreshUnit() {
+            unitLabel.textContent = unitLabels[resourceSelect.value];
+        }
+
+        resourceSelect.addEventListener("change", refreshUnit);
+        refreshUnit();
+    </script>
+}

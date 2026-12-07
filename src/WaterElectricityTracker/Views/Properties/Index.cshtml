@@ -1,0 +1,50 @@
+@model List<PropertyListItemViewModel>
+@{
+    ViewData["Title"] = "My properties";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My properties</h1>
+    <a asp-action="Create" class="btn btn-primary">Add property</a>
+</div>
+
+@if (TempData["Success"] is string message)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">You haven't added any properties yet. Add your home, shop or office to get started.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Readings</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@p.Name</td>
+                <td>@p.Type</td>
+                <td>
+                    <a asp-controller="Readings" asp-action="Index" asp-route-propertyId="@p.Id">@p.ReadingCount</a>
+                </td>
+                <td class="text-end">
+                    <a asp-controller="Readings" asp-action="Index" asp-route-propertyId="@p.Id" class="btn btn-sm btn-outline-primary">Readings</a>
+                    <a asp-controller="Budgets" asp-action="Index" asp-route-propertyId="@p.Id" class="btn btn-sm btn-outline-primary">Budgets</a>
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    <a asp-action="Delete" asp-route-id="@p.Id" class="btn btn-sm btn-outline-danger">Delete</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

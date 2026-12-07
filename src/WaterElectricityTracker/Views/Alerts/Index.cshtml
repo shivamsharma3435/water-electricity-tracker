@@ -1,0 +1,73 @@
+@model List<UsageAlert>
+@{
+    ViewData["Title"] = "Alerts";
+    var unreadCount = Model.Count(a => !a.IsRead);
+}
+
+@functions {
+    static (string Css, string Label) Badge(string type) => type switch
+    {
+        "BudgetExceeded" => ("bg-danger", "Budget exceeded"),
+        "BudgetWarning" => ("bg-warning text-dark", "Budget warning"),
+        "Anomaly" => ("bg-info text-dark", "Unusual reading"),
+        _ => ("bg-secondary", type)
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Alerts</h1>
+    @if (unreadCount > 0)
+    {
+        <form asp-action="MarkAllRead" method="post">
+            <button type="submit" class="btn btn-outline-secondary">Mark all as read</button>
+        </form>
+    }
+</div>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted">
+        No alerts yet. You'll see one here when a reading looks unusual or a monthly budget is close to
+        being used up.
+    </p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Property</th>
+                    <th>Type</th>
+                    <th>Message</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var a in Model)
+            {
+                var badge = Badge(a.Type);
+                <tr class="@(a.IsRead ? "text-muted" : "fw-semibold")">
+                    <td class="text-nowrap">@a.CreatedAt.ToString("dd MMM HH:mm")</td>
+                    <td>@a.Property.Name</td>
+                    <td><span class="badge @badge.Css">@badge.Label</span></td>
+                    <td>@a.Message</td>
+                    <td class="text-end text-nowrap">
+                        @if (!a.IsRead)
+                        {
+                            <form asp-action="MarkRead" asp-route-id="@a.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary">Mark read</button>
+                            </form>
+                        }
+                        <form asp-action="Delete" asp-route-id="@a.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Delete this alert?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

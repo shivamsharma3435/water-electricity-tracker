@@ -1,0 +1,5 @@
+date,resource,value,unit,notes
+2026-11-10 08:00,Electricity,3.2,kWh,Morning
+2026-11-10 20:00,Electricity,5.1,kWh,Evening
+2026-11-10,Water,450,L,Daily total
+2026-11-11,Water,500,L,

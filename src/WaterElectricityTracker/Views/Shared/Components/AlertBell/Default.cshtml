@@ -1,0 +1,11 @@
+@model int
+
+<li class="nav-item">
+    <a class="nav-link text-dark" asp-controller="Alerts" asp-action="Index" title="Alerts">
+        &#128276; Alerts
+        @if (Model > 0)
+        {
+            <span class="badge rounded-pill bg-danger ms-1">@(Model > 99 ? "99+" : Model.ToString())</span>
+        }
+    </a>
+</li>

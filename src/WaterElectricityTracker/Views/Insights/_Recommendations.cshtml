@@ -1,0 +1,30 @@
+@model List<Recommendation>
+
+<h2 class="h5">Recommendations</h2>
+
+@if (Model.Count == 0)
+{
+    <p class="text-muted mb-4">Nothing to flag right now: your usage looks steady.</p>
+}
+else
+{
+    <div class="mb-4">
+        @foreach (var r in Model)
+        {
+            var css = r.Level switch
+            {
+                RecommendationLevel.Warning => "alert-warning",
+                RecommendationLevel.Success => "alert-success",
+                _ => "alert-info"
+            };
+
+            <div class="alert @css py-2 mb-2">
+                <div>@r.Message</div>
+                @if (!string.IsNullOrEmpty(r.Tip))
+                {
+                    <div class="small text-muted">@r.Tip</div>
+                }
+            </div>
+        }
+    </div>
+}

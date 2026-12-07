@@ -1,0 +1,228 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<h1 class="h3 mb-3">Dashboard</h1>
+
+@if (Model.Properties.Count == 0)
+{
+    <p class="text-muted">Add a property and some readings to see your dashboard.</p>
+    <a asp-controller="Properties" asp-action="Create" class="btn btn-primary">Add property</a>
+}
+else
+{
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <label class="form-label small" for="property">Property</label>
+            <select id="property" class="form-select">
+                @foreach (var p in Model.Properties)
+                {
+                    <option value="@p.Id" selected="@(p.Id == Model.SelectedPropertyId)">@p.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="resource">Resource</label>
+            <select id="resource" class="form-select">
+                <option value="Electricity">Electricity</option>
+                <option value="Water">Water</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="period">Group by</label>
+            <select id="period" class="form-select">
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Monthly">Monthly</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="months">Range</label>
+            <select id="months" class="form-select">
+                <option value="1" selected>This month</option>
+                <option value="3">Last 3 months</option>
+                <option value="6">Last 6 months</option>
+                <option value="12">Last 12 months</option>
+            </select>
+        </div>
+    </div>
+
+    <div id="error" class="alert alert-danger d-none"></div>
+    <div id="no-tariff" class="alert alert-warning d-none"></div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted small">Total usage</div>
+                <div class="fs-5" id="total-units">-</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted small">Total cost</div>
+                <div class="fs-5" id="total-cost">-</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted small">Average per day</div>
+                <div class="fs-5" id="avg-day">-</div>
+            </div></div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100"><div class="card-body">
+                <div class="text-muted small">Peak period</div>
+                <div class="fs-5" id="peak">-</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h6" id="consumption-title">Consumption</h2>
+            <div id="empty" class="text-muted small d-none">No readings in this range.</div>
+            <div style="position: relative; height: 320px;">
+                <canvas id="consumption-chart" role="img" aria-label="Consumption chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h6">Monthly cost</h2>
+            <p class="text-muted small mb-2">
+                Slab tariffs price a whole month's usage, so cost is shown per calendar month
+                (the current month is partial).
+            </p>
+            <div style="position: relative; height: 260px;">
+                <canvas id="cost-chart" role="img" aria-label="Monthly cost chart"></canvas>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @if (Model.Properties.Count > 0)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const dataUrl = "@Url.Action("Data", "Dashboard")";
+                const tariffsUrl = "@Url.Action("Create", "Tariffs")";
+                const currency = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Pricing.CurrencySymbol));
+
+                const $ = id => document.getElementById(id);
+                const colors = {
+                    Water: "rgba(13, 110, 253, 0.75)",
+                    Electricity: "rgba(255, 159, 28, 0.85)"
+                };
+                const number = (v, digits = 2) =>
+                    Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+                const money = v =>
+                    currency + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                let unit = "";
+                let requestId = 0;
+
+                const consumptionChart = new Chart($("consumption-chart"), {
+                    type: "bar",
+                    data: {
+                        labels: [],
+                        datasets: [{ label: "", data: [], backgroundColor: colors.Electricity, borderRadius: 3 }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: ctx => number(ctx.parsed.y, 4) + " " + unit } }
+                        },
+                        scales: { y: { beginAtZero: true, title: { display: true, text: "" } } }
+                    }
+                });
+
+                const costChart = new Chart($("cost-chart"), {
+                    type: "bar",
+                    data: {
+                        labels: [],
+                        datasets: [{ label: "Cost", data: [], backgroundColor: "rgba(25, 135, 84, 0.75)", borderRadius: 3 }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: ctx => money(ctx.parsed.y) } }
+                        },
+                        scales: { y: { beginAtZero: true, ticks: { callback: v => currency + number(v, 0) } } }
+                    }
+                });
+
+                function render(d) {
+                    unit = d.unit;
+
+                    $("total-units").textContent = number(d.totalUnits) + " " + d.unit;
+                    $("total-cost").textContent = d.totalCost === null ? "No tariff" : money(d.totalCost);
+                    $("avg-day").textContent = number(d.averagePerDay) + " " + d.unit;
+                    $("peak").textContent = d.hasData
+                        ? number(d.peakValue) + " " + d.unit + " (" + d.peakLabel + ")"
+                        : "-";
+
+                    $("consumption-title").textContent = d.resource + " consumption (" + d.period.toLowerCase() + ", " + d.unit + ")";
+                    $("empty").classList.toggle("d-none", d.hasData);
+
+                    const dataset = consumptionChart.data.datasets[0];
+                    consumptionChart.data.labels = d.labels;
+                    dataset.data = d.consumption;
+                    dataset.label = d.resource + " (" + d.unit + ")";
+                    dataset.backgroundColor = colors[d.resource];
+                    consumptionChart.options.scales.y.title.text = d.unit;
+                    consumptionChart.update();
+
+                    costChart.data.labels = d.costLabels;
+                    costChart.data.datasets[0].data = d.cost;
+                    costChart.update();
+
+                    const warning = $("no-tariff");
+                    if (d.monthsWithoutTariff.length > 0) {
+                        warning.textContent = "No " + d.resource.toLowerCase() + " tariff for "
+                            + d.monthsWithoutTariff.join(", ") + ". ";
+                        const link = document.createElement("a");
+                        link.href = tariffsUrl;
+                        link.textContent = "Add a tariff";
+                        warning.append(link, " to see costs.");
+                        warning.classList.remove("d-none");
+                    } else {
+                        warning.classList.add("d-none");
+                    }
+                }
+
+                async function load() {
+                    const id = ++requestId;
+                    const params = new URLSearchParams({
+                        propertyId: $("property").value,
+                        resource: $("resource").value,
+                        period: $("period").value,
+                        months: $("months").value
+                    });
+
+                    try {
+                        const response = await fetch(dataUrl + "?" + params);
+                        if (!response.ok) throw new Error("HTTP " + response.status);
+                        const data = await response.json();
+                        if (id !== requestId) return;   // a newer request has started
+                        render(data);
+                        $("error").classList.add("d-none");
+                    } catch (e) {
+                        $("error").textContent = "Couldn't load the dashboard data. Please try again.";
+                        $("error").classList.remove("d-none");
+                    }
+                }
+
+                ["property", "resource", "period", "months"].forEach(id =>
+                    $(id).addEventListener("change", load));
+
+                load();
+            })();
+        </script>
+    }
+}
