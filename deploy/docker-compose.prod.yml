@@ -28,11 +28,26 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       TZ: ${APP_TIMEZONE}
     ports:
-      - "80:8080"
+      - "127.0.0.1:8080:8080"   # for health checks on the server only; public traffic goes through Caddy
     volumes:
       - keys:/keys
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${DOMAIN} --to web:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data       # keeps the certificate between restarts
+      - caddy_config:/config
+    depends_on:
+      - web
     restart: unless-stopped
 
 volumes:
   sqldata:
   keys:
+  caddy_data:
+  caddy_config:

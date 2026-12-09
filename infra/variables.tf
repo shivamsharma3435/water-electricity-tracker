@@ -42,3 +42,20 @@ variable "github_repo_id" {
   description = "Numeric ID of the GitHub repository"
   type        = string
 }
+
+variable "alert_email" {
+  description = "E-mail address for budget and CloudWatch alerts"
+  type        = string
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly budget in US dollars; you are alerted at 80% and when 100% is forecast"
+  type        = number
+  default     = 25
+}
+
+variable "custom_domain" {
+  description = "Your own domain pointing at the server (leave empty to use a free sslip.io name)"
+  type        = string
+  default     = ""
+}
