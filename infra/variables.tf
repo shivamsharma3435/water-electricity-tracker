@@ -32,3 +32,13 @@ variable "github_repo" {
   description = "GitHub repository allowed to deploy, as owner/name"
   type        = string
 }
+
+variable "github_owner_id" {
+  description = "Numeric ID of the GitHub account that owns the repository"
+  type        = string
+}
+
+variable "github_repo_id" {
+  description = "Numeric ID of the GitHub repository"
+  type        = string
+}
