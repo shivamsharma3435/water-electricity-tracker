@@ -79,7 +79,7 @@ jobs:
           DEPLOY_B64=$(base64 -w0 deploy/deploy.sh)
 
           SCRIPT=$(printf '%s\n' \
-            'set -euo pipefail' \
+            'set -eu' \
             'mkdir -p /opt/tracker' \
             "echo '$COMPOSE_B64' | base64 -d > /opt/tracker/docker-compose.yml" \
             "echo '$DEPLOY_B64' | base64 -d > /opt/tracker/deploy.sh" \
