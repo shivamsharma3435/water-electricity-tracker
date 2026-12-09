@@ -485,3 +485,5 @@ $RECYCLE.BIN/
 *.tfstate
 *.tfstate.*
 .terraform/
+*.tfvars
+backend.hcl
