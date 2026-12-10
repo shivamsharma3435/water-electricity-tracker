@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update
+apt-get install -y unzip curl apache2 nagios4 monitoring-plugins nagios-nrpe-plugin
+
+# AWS CLI v2, used to read the web password and to publish to SNS
+curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp
+/tmp/aws/install
+
+# Notification script and monitoring definitions rendered by Terraform
+echo '${notify_b64}' | base64 -d > /usr/local/bin/tracker-notify-sns
+chmod 755 /usr/local/bin/tracker-notify-sns
+echo '${config_b64}' | base64 -d > /etc/nagios4/tracker.cfg
+grep -q 'tracker.cfg' /etc/nagios4/nagios.cfg || echo 'cfg_file=/etc/nagios4/tracker.cfg' >> /etc/nagios4/nagios.cfg
+
+# Web login: user nagiosadmin, password from Parameter Store (Apache digest authentication)
+PASSWORD=$(/usr/local/bin/aws ssm get-parameter --region ${region} --name /${project}/nagios_admin_password --with-decryption --query Parameter.Value --output text)
+CONF=/etc/apache2/conf-available/nagios4-cgi.conf
+REALM=$(grep -hi -m1 'AuthName' "$CONF" 2>/dev/null | sed -E 's/.*AuthName[[:space:]]+"?([^"]*)"?.*/\1/' | head -1 || true)
+[ -n "$REALM" ] || REALM="Nagios4"
+USERFILE=$(grep -hi -m1 'AuthUserFile' "$CONF" 2>/dev/null | awk '{print $2}' | head -1 || true)
+[ -n "$USERFILE" ] || USERFILE=/etc/nagios4/htdigest.users
+HASH=$(printf '%s' "nagiosadmin:$REALM:$PASSWORD" | md5sum | cut -d' ' -f1)
+echo "nagiosadmin:$REALM:$HASH" > "$USERFILE"
+chown root:www-data "$USERFILE"
+chmod 640 "$USERFILE"
+
+# Validate the configuration, then start everything
+a2enmod cgi auth_digest > /dev/null 2>&1 || true
+a2enconf nagios4-cgi > /dev/null 2>&1 || true
+nagios4 -v /etc/nagios4/nagios.cfg
+systemctl enable apache2 nagios4
+systemctl restart apache2 nagios4

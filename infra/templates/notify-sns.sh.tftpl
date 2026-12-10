@@ -1,0 +1,22 @@
+#!/bin/bash
+# Called by Nagios. Sends the notification to the SNS topic, which e-mails the administrator.
+export HOME=/tmp
+export PATH="$PATH:/usr/local/bin"
+
+REGION="${region}"
+TOPIC_ARN="${topic_arn}"
+
+kind="$1"
+if [ "$kind" = "host" ]; then
+  type="$2"; host="$3"; state="$4"; output="$5"
+  subject="[Nagios] $type: host $host is $state"
+  message="Host: $host\nState: $state\nNotification: $type\nDetails: $output"
+else
+  type="$2"; host="$3"; service="$4"; state="$5"; output="$6"
+  subject="[Nagios] $type: $service on $host is $state"
+  message="Host: $host\nService: $service\nState: $state\nNotification: $type\nDetails: $output"
+fi
+
+subject=$(echo "$subject" | cut -c1-99)
+aws sns publish --region "$REGION" --topic-arn "$TOPIC_ARN" \
+  --subject "$subject" --message "$(printf "$message")" > /dev/null
